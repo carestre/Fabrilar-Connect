@@ -3,13 +3,10 @@ import pandas as pd
 
 app = Flask(__name__)
 
-inventario_comer = pd.read_excel(
-    r"C:\Users\carlo.CARLOS\OneDrive\Escritorio\FABRILAR CONECT DEMO\INVENTARIOS\INVDIC14COMER.xlsx"
-)
+inventario_comer = pd.read_excel("INVDIC14COMER.xlsx")
 
-inventario_fabrilar = pd.read_excel(
-    r"C:\Users\carlo.CARLOS\OneDrive\Escritorio\FABRILAR CONECT DEMO\INVENTARIOS\INVDIC14FABRILAR.xlsx"
-)
+inventario_fabrilar = pd.read_excel("INVDIC14FABRILAR.xlsx")
+
 
 @app.route("/", methods=["GET", "POST"])
 def inicio():
@@ -67,9 +64,15 @@ def inicio():
         <title>Fabrilar Connect</title>
 
         <style>
+
         body {{
             font-family: Arial;
             margin: 30px;
+            background: #f5f5f5;
+        }}
+
+        h1 {{
+            color: #003366;
         }}
 
         input {{
@@ -86,6 +89,7 @@ def inicio():
         table {{
             border-collapse: collapse;
             width: 100%;
+            background: white;
         }}
 
         th, td {{
@@ -97,6 +101,7 @@ def inicio():
             background: #003366;
             color: white;
         }}
+
         </style>
 
     </head>
@@ -135,4 +140,6 @@ def inicio():
     </html>
     """
 
-app.run(host="0.0.0.0", port=5000)
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)
