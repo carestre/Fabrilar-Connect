@@ -7,8 +7,12 @@ from flask import Flask, request, session, redirect, url_for, abort
 from werkzeug.security import generate_password_hash, check_password_hash
 
 BASE=Path(__file__).resolve().parent
-DB=BASE/'seguridad_usuarios.sqlite3'
-KEY=BASE/'.seguridad_clave_local'
+# FC_PERSISTENT_STORAGE_V2: guardar los archivos privados bajo el disco de Render.
+import os
+PRIVATE_DIR=Path(os.environ.get('FC_PRIVATE_DIR', '/var/data' if os.environ.get('RENDER') else str(BASE)))
+PRIVATE_DIR.mkdir(parents=True,exist_ok=True)
+DB=PRIVATE_DIR/'seguridad_usuarios.sqlite3'
+KEY=PRIVATE_DIR/'.seguridad_clave_local'
 if not KEY.exists():
     KEY.write_text(secrets.token_hex(32),encoding='utf-8')
     try: KEY.chmod(0o600)
