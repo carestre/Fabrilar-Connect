@@ -1,0 +1,10 @@
+*.sqlite3
+*.db
+.seguridad_clave_local
+.env
+__pycache__/
+*.pyc
+*.xlsx
+*.xls
+*.pdf
+*.csv
