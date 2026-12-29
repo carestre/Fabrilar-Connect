@@ -1,3 +1,4 @@
+from rutas_fabrilar import actual as carpeta_actual, presupuesto as carpeta_presupuesto
 from pathlib import Path
 from html import escape
 import unicodedata
@@ -59,7 +60,7 @@ def excluido(nombre, codigo=""):
 
 
 def leer_presupuestos():
-    archivo = buscar_excel(BASE / "presupuesto")
+    archivo = buscar_excel(carpeta_presupuesto())
     libro = load_workbook(archivo, read_only=True, data_only=True)
     presupuestos = {empresa: {} for empresa in EMPRESAS}
     anios, encontrados = set(), set()
@@ -117,7 +118,7 @@ def leer_presupuestos():
 
 
 def leer_recaudos(empresa):
-    archivo = buscar_excel(BASE / "actual" / empresa)
+    archivo = buscar_excel(carpeta_actual("recaudos", empresa))
     libro = load_workbook(archivo, read_only=True, data_only=True)
     datos, periodos = {}, set()
     try:

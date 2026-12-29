@@ -1,3 +1,4 @@
+from rutas_fabrilar import actual as carpeta_actual
 from pathlib import Path
 from pypdf import PdfReader
 from decimal import Decimal
@@ -64,8 +65,7 @@ def normalizar(texto):
 
 def leer_pdf(empresa):
     carpeta = (
-        Path(__file__).resolve().parent
-        / "actual" / empresa
+        carpeta_actual("cartera", empresa)
     )
 
     if not carpeta.is_dir():

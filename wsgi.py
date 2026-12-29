@@ -31,16 +31,17 @@ def _link_data(link: Path, target: Path) -> None:
 
 
 def connect_persistent_data() -> None:
-    """Restablece enlaces tras cada despliegue, antes de cargar los motores."""
+    """Conecta historicos persistentes; los motores actuales leen DATA_ROOT directamente."""
     if os.environ.get("RENDER") != "true" and not os.environ.get("FC_DATA_ROOT"):
         return  # En Windows/local se conserva la estructura existente.
     for module, subdirs in (
-        ("INVENTARIOS", ("actual", "historico")),
-        ("cartera", ("actual", "historico")),
-        ("recaudos", ("actual", "presupuesto")),
+        ("INVENTARIOS", ("historico",)),
+        ("cartera", ("historico",)),
+        ("recaudos", ("historico",)),
     ):
         for subdir in subdirs:
             _link_data(ROOT / module / subdir, DATA_ROOT / module / subdir)
+    # Compatibilidad para lectores históricos de ventas.
     _link_data(ROOT / "ventas", DATA_ROOT / "ventas")
 
 

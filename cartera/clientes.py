@@ -1,16 +1,11 @@
+from rutas_fabrilar import actual as carpeta_actual
 from pathlib import Path
 from pypdf import PdfReader
 
 
 def consultar_cliente(nombre_cliente):
 
-    base_dir = Path(__file__).resolve().parent
-
-    carpeta = (
-        base_dir
-        / "actual"
-        / "comercializadora"
-    )
+    carpeta = carpeta_actual("cartera", "comercializadora")
 
     pdfs = list(carpeta.glob("*.pdf"))
 

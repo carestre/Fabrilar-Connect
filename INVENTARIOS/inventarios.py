@@ -1,3 +1,4 @@
+from rutas_fabrilar import actual as carpeta_actual
 from pathlib import Path
 from html import escape
 from difflib import get_close_matches
@@ -454,7 +455,7 @@ def consultar_inventario(texto_busqueda):
     total_resultados = 0
 
     for nombre_empresa, empresa in EMPRESAS.items():
-        carpeta = BASE / "actual" / empresa
+        carpeta = carpeta_actual("INVENTARIOS", empresa)
         archivos = buscar_archivos(carpeta)
 
         if not archivos:

@@ -1,3 +1,4 @@
+from rutas_fabrilar import ventas_actual, ventas_historico
 # Fabrilar Connect - Consulta historica 2024-2025 y operativa 2026 en adelante
 # Requiere: pip install openpyxl
 import re, csv, json, argparse
@@ -58,10 +59,11 @@ def overlaps(a,b): return a['inicio']<=b['fin'] and b['inicio']<=a['fin']
 def load_all(root):
     books=[]; errors=[]
     for company in ('fabrilar','comercializadora'):
-        base=root/'ventas'/company
+        base=ventas_historico(company)
         if not base.exists():
             errors.append(f'Carpeta no encontrada: {base}'); continue
-        for path in sorted(base.rglob('*.xlsx')):
+        for path in sorted(set(base.rglob('*.xlsx')) | set(ventas_actual(company).rglob('*.xlsx'))):
+            if 'mes actual' in [x.lower() for x in path.parts] and not str(path).startswith(str(ventas_actual(company))): continue
             if path.name.startswith('~$'): continue
             try:
                 book = read_book(path,company)
@@ -243,11 +245,12 @@ def validar_todo():
         return 'PARCIAL/OTRO'
 
     for empresa in ('fabrilar', 'comercializadora'):
-        carpeta = BASE / 'ventas' / empresa
+        carpeta = ventas_historico(empresa)
         if not carpeta.is_dir():
             anotar(empresa, str(carpeta), estado='ERROR', detalle='No existe la carpeta')
             continue
-        for archivo in sorted(carpeta.rglob('*.xlsx')):
+        for archivo in sorted(set(carpeta.rglob('*.xlsx')) | set(ventas_actual(empresa).rglob('*.xlsx'))):
+            if 'mes actual' in [x.lower() for x in archivo.parts] and not str(archivo).startswith(str(ventas_actual(empresa))): continue
             if archivo.name.startswith('~$'):
                 continue
             try:
