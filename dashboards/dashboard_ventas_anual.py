@@ -18,22 +18,33 @@ def norm(s):
 def archivos(carpeta):
     result=defaultdict(list)
     for p in carpeta.rglob('*'):
-        if not p.is_file() or p.suffix.lower() not in ('.xlsx','.xls') or p.name.startswith('~$'):continue
-        ruta=norm(str(p.parent.relative_to(carpeta)));nombre=norm(p.stem)
+        if not p.is_file() or p.suffix.lower() not in ('.xlsx','.xls') or p.name.startswith('~$'):
+            continue
+        ruta=norm(str(p.parent.relative_to(carpeta)))
+        nombre=norm(p.stem)
         key=None
         if 'anos anteriores' in ruta:
             for year in (2024,2025):
-                if str(year) in nombre:key=year
+                if str(year) in nombre: key=year
         elif 'ano en curso' in ruta or 'ano 2026' in ruta:
             for m,mes in enumerate(MESES,1):
-                if re.search(r'\b'+mes+r'\b',nombre) or nombre.startswith('ventas'+mes) or nombre.startswith('venta'+mes):key=(2026,m);break
-        elif 'mes actual' in ruta:key=(2026,12)
-        if key is not None:result[key].append(p)
+                if re.search(r'\b'+mes+r'\b',nombre) or nombre.startswith('ventas'+mes) or nombre.startswith('venta'+mes):
+                    key=(2026,m);break
+        elif 'mes actual' in ruta:
+            key=(2026,12)
+        if key is not None: result[key].append(p)
     selected={};errors=[]
     for key in [2024,2025]+[(2026,m) for m in range(1,13)]:
         found=result.get(key,[])
-        if len(found)==1:selected[key]=found[0]
-        else:errors.append(f'{carpeta.name}: periodo {key}: {len(found)} archivos; se requiere exactamente uno.')
+        if not found:
+            errors.append(f'{carpeta.name}: periodo {key}: sin archivo.')
+            continue
+        # Prioridad del mes vigente, luego la fecha de corte del nombre y modificación.
+        def prioridad(p):
+            ruta=norm(str(p.parent.relative_to(carpeta)))
+            day=re.search(r'(?:dic|diciembre)[^0-9]*([0-3]?[0-9])$',norm(p.stem).replace(' ',''))
+            return (int('mes actual' in ruta),int(day.group(1)) if day else 0,p.stat().st_mtime)
+        selected[key]=max(found,key=prioridad)
     return selected,errors
 
 def find_col(columns,aliases):
@@ -73,7 +84,7 @@ def read_rows(path):
     raise ValueError('No se reconocieron las columnas del informe de ventas.')
 
 def calcular(raiz):
-    ventas=Path(raiz)/'ventas'
+    ventas=(Path('/var/data/EMPRESAS/ventas') if Path('/var/data/EMPRESAS/ventas').is_dir() else Path(raiz)/'ventas')
     if not ventas.is_dir():raise FileNotFoundError(f'No existe la carpeta {ventas}')
     result={};avisos=[]
     for empresa in EMPRESAS:

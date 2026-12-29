@@ -57,50 +57,35 @@ def read_book(path, company):
 def overlaps(a,b): return a['inicio']<=b['fin'] and b['inicio']<=a['fin']
 
 def load_all(root):
-    """Selecciona el vigente por empresa y mes sin duplicar historicos."""
     books, errors = [], []
     for company in ('fabrilar', 'comercializadora'):
-        historico = ventas_historico(company)
-        actual = ventas_actual(company)
-        candidatos = []
-        for base, es_actual in ((historico, False), (actual, True)):
-            if not base.is_dir():
-                if es_actual:
-                    errors.append(f'Carpeta actual no encontrada: {base}')
+        candidates = []
+        for folder, current in ((ventas_historico(company), False), (ventas_actual(company), True)):
+            if not folder.is_dir():
+                errors.append('Carpeta no encontrada: ' + str(folder))
                 continue
-            for path in sorted(base.rglob('*.xlsx')):
-                if path.name.startswith('~$'):
-                    continue
-                # La carpeta historica nunca aporta versiones de mes actual.
-                if not es_actual and 'mes actual' in [p.lower() for p in path.parts]:
+            for path in sorted(folder.rglob('*.xlsx')):
+                if path.name.startswith('~$') or (not current and 'mes actual' in [p.lower() for p in path.parts]):
                     continue
                 try:
                     book = read_book(path, company)
-                    book['_vigente'] = es_actual
-                    candidatos.append(book)
+                    book['_current'] = current
+                    candidates.append(book)
                 except Exception as ex:
                     errors.append(f'{path.name}: {ex}')
-        vigentes = [b for b in candidatos if b['_vigente']]
-        # Dos archivos vigentes para un mismo periodo son un error real.
-        for i, a in enumerate(vigentes):
-            for b in vigentes[i+1:]:
-                if overlaps(a, b):
-                    errors.append(f'PERIODOS SUPERPUESTOS {company}: {Path(a["archivo"]).name} y {Path(b["archivo"]).name}')
-        for book in candidatos:
-            if not book['_vigente']:
-                coincidentes = [v for v in vigentes if overlaps(book, v)]
-                if coincidentes:
-                    # Solo sustituir una version anterior del mismo mes,
-                    # con inicio identico y fin no posterior al vigente.
-                    if len(coincidentes) == 1 and coincidentes[0]['inicio'] == book['inicio'] and coincidentes[0]['fin'] >= book['fin']:
-                        continue
-                    errors.append(f'PERIODOS SUPERPUESTOS {company}: {Path(book["archivo"]).name} y {Path(coincidentes[0]["archivo"]).name}')
-                    continue
-            books.append(book)
-        group = sorted((b for b in books if b['empresa'] == company), key=lambda b: b['inicio'])
-        for a, b in zip(group, group[1:]):
-            if overlaps(a, b):
-                errors.append(f'PERIODOS SUPERPUESTOS {company}: {Path(a["archivo"]).name} y {Path(b["archivo"]).name}')
+        # Informes acumulados con igual inicio: conservar el de mayor fecha final.
+        # En empate, preferir el archivo de la carpeta actual.
+        by_start = {}
+        for book in candidates:
+            key = book['inicio']
+            old = by_start.get(key)
+            if old is None or (book['fin'], book['_current']) > (old['fin'], old['_current']):
+                by_start[key] = book
+        group = sorted(by_start.values(), key=lambda b: b['inicio'])
+        for first, second in zip(group, group[1:]):
+            if overlaps(first, second):
+                errors.append(f'PERIODOS SUPERPUESTOS {company}: {Path(first["archivo"]).name} y {Path(second["archivo"]).name}')
+        books.extend(group)
     return books, errors
 
 def selected(book,year,period,number):
