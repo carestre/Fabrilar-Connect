@@ -38,17 +38,30 @@ def proveedor(item, descripcion, empresa):
 
 
 def encontrar_archivo(raiz, empresa):
-    base = raiz / 'INVENTARIOS' / 'actual'
-    if not base.exists():
-        raise FileNotFoundError(f'No existe la carpeta: {base}')
-    carpetas = [p for p in base.iterdir() if p.is_dir() and ('FABRILAR' in p.name.upper() if empresa == 'Fabrilar' else 'COMERCIAL' in p.name.upper())]
-    if not carpetas:
-        raise FileNotFoundError(f'No se encontro la subcarpeta de {empresa} en {base}')
-    archivos = [p for carpeta in carpetas for p in carpeta.glob('*.xlsx') if not p.name.startswith('~$')]
-    if not archivos:
-        raise FileNotFoundError(f'No hay Excel vigente para {empresa}')
-    return max(archivos, key=lambda p: p.stat().st_mtime)
-
+    """Localiza el Excel vigente en el disco persistente o en la estructura local."""
+    import os
+    raiz = Path(raiz)
+    bases = []
+    configurada = os.environ.get('FC_DATA_ROOT')
+    if configurada:
+        bases.append(Path(configurada) / 'INVENTARIOS' / 'actual')
+    bases.extend([
+        Path('/var/data/EMPRESAS/INVENTARIOS/actual'),
+        raiz / 'INVENTARIOS' / 'actual',
+        raiz.parent / 'INVENTARIOS' / 'actual',
+    ])
+    visitadas = set()
+    for base in bases:
+        if str(base) in visitadas or not base.is_dir():
+            continue
+        visitadas.add(str(base))
+        subcarpetas = [p for p in base.iterdir() if p.is_dir() and
+                       ('FABRILAR' in p.name.upper() if empresa == 'Fabrilar' else 'COMERCIAL' in p.name.upper())]
+        archivos = [p for carpeta in subcarpetas for p in carpeta.glob('*.xlsx')
+                    if not p.name.startswith('~$')]
+        if archivos:
+            return max(archivos, key=lambda p: p.stat().st_mtime_ns)
+    raise FileNotFoundError('No se encontro Excel vigente de ' + empresa + ' en INVENTARIOS/actual')
 
 def leer(archivo, empresa):
     df = pd.read_excel(archivo, header=5, dtype={'Item': str}, engine='openpyxl')
