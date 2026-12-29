@@ -57,23 +57,51 @@ def read_book(path, company):
 def overlaps(a,b): return a['inicio']<=b['fin'] and b['inicio']<=a['fin']
 
 def load_all(root):
-    books=[]; errors=[]
-    for company in ('fabrilar','comercializadora'):
-        base=ventas_historico(company)
-        if not base.exists():
-            errors.append(f'Carpeta no encontrada: {base}'); continue
-        for path in sorted(set(base.rglob('*.xlsx')) | set(ventas_actual(company).rglob('*.xlsx'))):
-            if 'mes actual' in [x.lower() for x in path.parts] and not str(path).startswith(str(ventas_actual(company))): continue
-            if path.name.startswith('~$'): continue
-            try:
-                book = read_book(path,company)
-                books.append(book)
-            except Exception as ex: errors.append(f'{path.name}: {ex}')
-    for company in ('fabrilar','comercializadora'):
-        group=sorted((b for b in books if b['empresa']==company),key=lambda b:b['inicio'])
-        for a,b in zip(group,group[1:]):
-            if overlaps(a,b): errors.append(f'PERIODOS SUPERPUESTOS {company}: {Path(a["archivo"]).name} y {Path(b["archivo"]).name}')
-    return books,errors
+    """Selecciona el vigente por empresa y mes sin duplicar historicos."""
+    books, errors = [], []
+    for company in ('fabrilar', 'comercializadora'):
+        historico = ventas_historico(company)
+        actual = ventas_actual(company)
+        candidatos = []
+        for base, es_actual in ((historico, False), (actual, True)):
+            if not base.is_dir():
+                if es_actual:
+                    errors.append(f'Carpeta actual no encontrada: {base}')
+                continue
+            for path in sorted(base.rglob('*.xlsx')):
+                if path.name.startswith('~$'):
+                    continue
+                # La carpeta historica nunca aporta versiones de mes actual.
+                if not es_actual and 'mes actual' in [p.lower() for p in path.parts]:
+                    continue
+                try:
+                    book = read_book(path, company)
+                    book['_vigente'] = es_actual
+                    candidatos.append(book)
+                except Exception as ex:
+                    errors.append(f'{path.name}: {ex}')
+        vigentes = [b for b in candidatos if b['_vigente']]
+        # Dos archivos vigentes para un mismo periodo son un error real.
+        for i, a in enumerate(vigentes):
+            for b in vigentes[i+1:]:
+                if overlaps(a, b):
+                    errors.append(f'PERIODOS SUPERPUESTOS {company}: {Path(a["archivo"]).name} y {Path(b["archivo"]).name}')
+        for book in candidatos:
+            if not book['_vigente']:
+                coincidentes = [v for v in vigentes if overlaps(book, v)]
+                if coincidentes:
+                    # Solo sustituir una version anterior del mismo mes,
+                    # con inicio identico y fin no posterior al vigente.
+                    if len(coincidentes) == 1 and coincidentes[0]['inicio'] == book['inicio'] and coincidentes[0]['fin'] >= book['fin']:
+                        continue
+                    errors.append(f'PERIODOS SUPERPUESTOS {company}: {Path(book["archivo"]).name} y {Path(coincidentes[0]["archivo"]).name}')
+                    continue
+            books.append(book)
+        group = sorted((b for b in books if b['empresa'] == company), key=lambda b: b['inicio'])
+        for a, b in zip(group, group[1:]):
+            if overlaps(a, b):
+                errors.append(f'PERIODOS SUPERPUESTOS {company}: {Path(a["archivo"]).name} y {Path(b["archivo"]).name}')
+    return books, errors
 
 def selected(book,year,period,number):
     if period=='anual': a,b=date(year,1,1),date(year,12,31)
@@ -244,36 +272,26 @@ def validar_todo():
             return 'MENSUAL'
         return 'PARCIAL/OTRO'
 
-    for empresa in ('fabrilar', 'comercializadora'):
-        carpeta = ventas_historico(empresa)
-        if not carpeta.is_dir():
-            anotar(empresa, str(carpeta), estado='ERROR', detalle='No existe la carpeta')
-            continue
-        for archivo in sorted(set(carpeta.rglob('*.xlsx')) | set(ventas_actual(empresa).rglob('*.xlsx'))):
-            if 'mes actual' in [x.lower() for x in archivo.parts] and not str(archivo).startswith(str(ventas_actual(empresa))): continue
-            if archivo.name.startswith('~$'):
+    libros, errores = load_all(BASE)
+    for error in errores:
+        anotar("GENERAL", "", estado="ERROR", detalle=error)
+    for libro in libros:
+        empresa = libro["empresa"]
+        tipo = tipo_periodo(libro['inicio'], libro['fin'])
+        total_neto = sum((r['neta'] for r in libro['filas']), Decimal(0))
+        total_valor = sum((r['valor'] for r in libro['filas']), Decimal(0))
+        anotar(empresa, Path(libro["archivo"]).name, libro['inicio'], libro['fin'], tipo,
+               'OK' if libro['total_validado'] else 'REVISAR',
+               'Total del origen conciliado' if libro['total_validado'] else 'No se identifico total general',
+               cantidad=total_neto, valor=total_valor)
+        for r in libro['filas']:
+            estado = clasificar(r)
+            if estado == 'COMERCIAL':
                 continue
-            try:
-                libro = read_book(archivo, empresa)
-                libros.append(libro)
-                tipo = tipo_periodo(libro['inicio'], libro['fin'])
-                total_neto = sum((r['neta'] for r in libro['filas']), Decimal(0))
-                total_valor = sum((r['valor'] for r in libro['filas']), Decimal(0))
-                anotar(empresa, archivo.name, libro['inicio'], libro['fin'], tipo,
-                       'OK' if libro['total_validado'] else 'REVISAR',
-                       'Total del origen conciliado' if libro['total_validado'] else 'No se identifico total general',
-                       cantidad=total_neto, valor=total_valor)
-                for r in libro['filas']:
-                    estado = clasificar(r)
-                    if estado == 'COMERCIAL':
-                        continue
-                    anotar(empresa, archivo.name, libro['inicio'], libro['fin'], tipo,
-                           estado, 'Operacion separada de las estadisticas comerciales',
-                           r['proveedor'], r['proveedor_codigo'], r['articulo'], r['producto'],
-                           r['unidad'], r['neta'], r['valor'])
-            except Exception as exc:
-                anotar(empresa, archivo.name, estado='ERROR', detalle=str(exc))
-
+            anotar(empresa, Path(libro["archivo"]).name, libro['inicio'], libro['fin'], tipo,
+                   estado, 'Operacion separada de las estadisticas comerciales',
+                   r['proveedor'], r['proveedor_codigo'], r['articulo'], r['producto'],
+                   r['unidad'], r['neta'], r['valor'])
     for empresa in ('fabrilar', 'comercializadora'):
         ordenados = sorted((b for b in libros if b['empresa'] == empresa), key=lambda x: x['inicio'])
         for anterior, actual in zip(ordenados, ordenados[1:]):
