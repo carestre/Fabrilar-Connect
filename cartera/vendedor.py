@@ -163,10 +163,11 @@ def consultar_vendedor(busqueda):
     if not resultados:
         return "VENDEDOR NO ENCONTRADO\n" + "\n".join(errores)
     codigos = {datos["codigo"] for datos in resultados.values()}
-    distintos = len(codigos) > 1
+    if len(codigos) > 1:
+        return "CODIGOS DIFERENTES ENTRE EMPRESAS. VALIDAR IDENTIDAD ANTES DE CONSOLIDAR."
     salida = []
     suma = [CERO] * 6
-    consolidar = len(resultados) == 2 and not errores and not distintos
+    consolidar = len(resultados) == 2 and not errores
     for empresa in empresas:
         salida.append("\n=== " + empresa.upper() + " ===")
         if empresa not in resultados:
@@ -190,8 +191,6 @@ def consultar_vendedor(busqueda):
         salida.append("TOTAL: ${:,.2f}".format(datos["total"]))
         suma = [anterior + actual for anterior, actual in zip(suma, datos["bandas"])]
     salida.append("\n=== CONSOLIDADO ===")
-    if distintos:
-        salida.append("VENDEDORES CON CODIGOS DIFERENTES. RESULTADOS SEPARADOS POR EMPRESA; NO SE CONSOLIDAN.")
     if consolidar:
         for periodo, importe in zip(PERIODOS, suma):
             salida.append(periodo + ": ${:,.2f}".format(importe))
