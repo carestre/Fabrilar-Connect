@@ -105,6 +105,14 @@ FC_SELECTOR_FIX = """<style id="fc-selector-clientes-fix">
  .tabla-cartera:has(thead th:nth-child(5):last-child) td:first-child{min-width:190px!important;max-width:230px!important}
 }
 
+
+/* En cuadros comparativos, la primera columna no debe tapar las cifras. */
+@media(max-width:900px){
+ #textilia th:first-child,#textilia td:first-child,#sang th:first-child,#sang td:first-child,
+ #flex th:first-child,#flex td:first-child,#other th:first-child,#other td:first-child{
+ position:static!important;box-shadow:none!important;
+ }
+}
 /* Primera columna fija en tablas con desplazamiento horizontal en moviles. */
 @media(max-width:900px){
  .scroll,.fc-scroll,.tabla-contenedor,.contenedor{overflow-x:auto!important;-webkit-overflow-scrolling:touch}
