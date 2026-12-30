@@ -66,11 +66,23 @@ def collect():
             lower = [x.casefold() for x in relparts]
             if module == 'ventas':
                 is_current = 'mes actual' in lower
+            elif module == 'recaudos':
+                is_current = (len(lower) == 2 and lower[0] in ('comercializadora', 'fabrilar') and p.suffix.lower() == '.xlsx') or (lower[0] == 'presupuesto' and p.suffix.lower() == '.xlsx')
             else:
                 is_current = 'actual' in lower or 'presupuesto' in lower
             if is_current:
                 rel = (Path(module) / p.relative_to(root)).as_posix()
                 current[rel] = p
+    # Prevent a partial or missing Recaudos load from being treated as a successful sync.
+    for empresa in ('comercializadora', 'fabrilar'):
+        folder = DATOS / 'recaudos' / empresa
+        files = [p for p in folder.glob('*.xlsx') if valid_file(p)] if folder.is_dir() else []
+        if len(files) != 1:
+            raise RuntimeError(f'Recaudos: se requiere exactamente un Excel vigente en {folder}; encontrados: {len(files)}')
+    folder = DATOS / 'recaudos' / 'presupuesto'
+    files = [p for p in folder.glob('*.xlsx') if valid_file(p)] if folder.is_dir() else []
+    if len(files) != 1:
+        raise RuntimeError(f'Recaudos: se requiere exactamente un Excel de presupuesto en {folder}; encontrados: {len(files)}')
     for module in MODULES:
         root = BASE / module
         if not root.is_dir():
@@ -134,25 +146,9 @@ def main():
             if writing and status in ('NUEVO', 'ACTUALIZAR'):
                 send(rel, path)
                 log('ENVIADO ' + rel)
-        previous = None
-        if MANIFEST.exists():
-            previous = set(json.loads(MANIFEST.read_text(encoding='utf-8'))['actuales'])
-        if previous is None:
-            log('MANIFIESTO INICIAL V2: sin borrados')
-        else:
-            # Missing entire current folder is not grounds to delete remotely.
-            removed = previous - set(current)
-            if not current and previous:
-                log('PROTECCION: origen actual totalmente vacio; no se realizan borrados')
-                removed = set()
-            for rel in sorted(removed):
-                if rel in historical or rel.split('/')[0] not in MODULES:
-                    continue
-                log('ELIMINAR_VIGENTE ' + rel)
-                if writing and rel in remote:
-                    delete(rel)
-                    counts['ELIMINADO'] += 1
-                    log('ELIMINADO ' + rel)
+        # Safe migration: never delete remote files automatically. In particular,
+        # old recaudos/actual paths remain until separately audited.
+        log('PROTECCION: eliminacion remota deshabilitada; no se borra ningun archivo')
         if writing:
             LOG_DIR.mkdir(parents=True, exist_ok=True)
             tmp = MANIFEST.with_suffix('.tmp')
