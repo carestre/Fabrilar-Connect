@@ -1,0 +1,8 @@
+ERROR Traceback (most recent call last):
+  File "N:\FABRILAR-CONNECT\agente_fabrilar.py", line 121, in main
+    current, historical = collect()
+                          ~~~~~~~^^
+  File "N:\FABRILAR-CONNECT\agente_fabrilar.py", line 61, in collect
+    raise RuntimeError('Falta carpeta de datos actuales: ' + str(root))
+RuntimeError: Falta carpeta de datos actuales: N:\FABRILAR-CONNECT\FABRILAR-CONNECT-DATOS\recaudos
+
