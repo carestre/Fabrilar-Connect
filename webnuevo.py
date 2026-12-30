@@ -169,26 +169,46 @@ def resultado_clientes(consulta):
         salida += '<p>' + h(aviso) + '</p>'
     return salida
 
+# Equivalencia confirmada por Carlos; no se generaliza a otros codigos.
+EQUIVALENCIA_HAROLD = {'comercializadora': 'CA4', 'fabrilar': 'CA10'}
+
 def buscar_vendedor_ambas(consulta):
     clave = normalizar(consulta)
-    datos, avisos, codigo = {}, [], None
+    datos, avisos = {}, []
+    registros_por_empresa = {}
     for empresa in EMPRESAS:
         try:
-            registros = leer_vendedores(empresa)
+            registros_por_empresa[empresa] = leer_vendedores(empresa)
         except Exception as error:
             avisos.append(empresa.upper() + ': ' + str(error))
             continue
-        encontrados = [v for v in registros.values() if clave in normalizar(v['codigo']) or clave in normalizar(v['nombre'])]
+        registros = registros_por_empresa[empresa]
+        encontrados = [v for v in registros.values()
+                       if clave in normalizar(v['codigo']) or clave in normalizar(v['nombre'])]
         if len(encontrados) > 1:
             return {}, avisos, 'VARIOS VENDEDORES. CONSULTE POR CODIGO EXACTO.'
         if encontrados:
-            vendedor = encontrados[0]
-            if codigo is not None and vendedor['codigo'] != codigo:
-                return {}, avisos, 'VENDEDORES DISTINTOS. NO SE CONSOLIDAN.'
-            codigo = vendedor['codigo']
-            datos[empresa] = vendedor
+            datos[empresa] = encontrados[0]
+
+    # Buscar el otro registro solo cuando la consulta identifica uno de los
+    # codigos confirmados. Evita coincidencias parciales CA4/CA40.
+    if len(datos) == 1:
+        empresa, encontrado = next(iter(datos.items()))
+        if normalizar(encontrado['codigo']) == EQUIVALENCIA_HAROLD[empresa]:
+            otra = next(e for e in EMPRESAS if e != empresa)
+            if otra in registros_por_empresa:
+                par = registros_por_empresa[otra].get(EQUIVALENCIA_HAROLD[otra])
+                if par is not None:
+                    datos[otra] = par
+
     if not datos:
         return {}, avisos, 'VENDEDOR NO ENCONTRADO'
+    if len(datos) == 2:
+        codigos = {e: normalizar(v['codigo']) for e, v in datos.items()}
+        iguales = len(set(codigos.values())) == 1
+        harold = all(codigos[e] == EQUIVALENCIA_HAROLD[e] for e in EMPRESAS)
+        if not (iguales or harold):
+            return {}, avisos, 'VENDEDORES DISTINTOS. NO SE CONSOLIDAN.'
     return datos, avisos, None
 
 def resultado_vendedores(consulta):

@@ -11,9 +11,9 @@ import re
 import unicodedata
 from rutas_fabrilar import actual as carpeta_actual
 
-VENDEDOR = re.compile(r"\bVEND:\s*([A-Z]{2}\d{2})\s+(.+?)(?=\s+TODO X VENDEDOR|\s+POR VENDEDOR|$)", re.I)
+VENDEDOR = re.compile(r"\bVEND:\s*([A-Z]{2}\d{1,2})\s+(.+?)(?=\s+TODO X VENDEDOR|\s+POR VENDEDOR|$)", re.I)
 CLIENTE = re.compile(r"^\s*([A-Z][A-Z .&'\-]{0,8}\d{4})\s+(.+?)\s+(?:[A-Z]\s+)?N\.?\s*I\.?\s*T\.?\s*/\s*C\.?\s*C\.?", re.I)
-FACTURA = re.compile(r"^\s*(\d{6})\s+\d{2}\s+([A-Z]{2}\d{2})\s+COP\b", re.I)
+FACTURA = re.compile(r"^\s*(\d{6})\s+\d{2}\s+([A-Z]{2}\d{1,2})\s+COP\b", re.I)
 DINERO = re.compile(r"-?\d[\d,]*\.\d{2}")
 FECHA = re.compile(r"\bFECHA\s+(\d{2})/(\d{2})/(\d{2})", re.I)
 PAGINA = re.compile(r"\bPAGINA\s+(\d+)", re.I)
